@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="簡易每日行事曆：選擇日期，新增、編輯與刪除每日行程，自動依時間排序並儲存在瀏覽器本機。">
+  <title>簡易每日行事曆</title>
+  <style>
+    :root {
+      --bg-canvas: #f5f7f4;
+      --bg-surface: #ffffff;
+      --bg-subtle: #fafbf9;
+      --bg-sage: #edf5f1;
+      --bg-sage-hover: #e1eee7;
+      --border-soft: #e3e8e2;
+      --border-strong: #c9d3c8;
+      --ink-primary: #1a2822;
+      --ink-secondary: #43544c;
+      --ink-muted: #5b6a63;
+      --accent: #1f6f54;
+      --accent-hover: #175942;
+      --accent-active: #124835;
+      --accent-ring: rgba(31, 111, 84, 0.22);
+      --danger: #c53929;
+      --danger-soft: #fdf0ee;
+      --danger-border: #f0c9c3;
+      --shadow-card: 0 1px 2px rgba(26, 40, 34, 0.04), 0 8px 24px rgba(26, 40, 34, 0.05);
+      --shadow-item: 0 1px 2px rgba(26, 40, 34, 0.03);
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --font-sans: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      background-color: var(--bg-canvas);
+      background-image: radial-gradient(circle at 12% 0%, rgba(225, 238, 231, 0.72), transparent 46%),
+                        radial-gradient(circle at 88% 8%, rgba(235, 241, 233, 0.75), transparent 42%);
+      color: var(--ink-primary);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 40px 20px 64px;
+    }
+
+    /* Header */
+    .page-header {
+      margin-bottom: 24px;
+      padding: 0 4px;
+    }
+
+    .eyebrow {
+      margin: 0 0 6px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+    }
+
+    .page-title {
+      margin: 0 0 8px;
+      font-size: clamp(1.75rem, 4vw, 2.25rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      color: var(--ink-primary);
+    }
+
+    .page-subtitle {
+      margin: 0;
+      font-size: 0.96rem;
+      color: var(--ink-muted);
+    }
+
+    /* Main Workspace Card */
+    .calendar-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    .card-section {
+      padding: 24px;
+    }
+
+    .card-section + .card-section {
+      border-top: 1px solid var(--border-soft);
+    }
+
+    /* Date Controls */
+    .date-section {
+      background: var(--bg-subtle);
+    }
+
+    .date-header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .date-picker-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .field-label {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      letter-spacing: 0.01em;
+    }
+
+    .date-nav-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .date-input {
+      min-height: 44px;
+      padding: 0 12px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-primary);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .date-input:hover {
+      border-color: var(--accent);
+    }
+
+    .date-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-ring);
+    }
+
+    .selected-date-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .selected-date-text {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-primary);
+    }
+
+    .today-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--bg-sage);
+      border: 1px solid #cce2d7;
+      border-radius: 999px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 0 16px;
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 600;
+      line-height: 1;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.1s ease, box-shadow 0.16s ease;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 3px var(--accent-ring);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-primary:active {
+      background: var(--accent-active);
+    }
+
+    .btn-secondary {
+      background: var(--bg-surface);
+      color: var(--ink-secondary);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-sage);
+      border-color: #b5cfc1;
+      color: var(--ink-primary);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--ink-secondary);
+      border-color: transparent;
+      padding: 0 12px;
+    }
+
+    .btn-ghost:hover {
+      background: var(--bg-sage);
+      color: var(--ink-primary);
+    }
+
+    .btn-danger-ghost {
+      background: transparent;
+      color: var(--danger);
+      border-color: transparent;
+      padding: 0 12px;
+    }
+
+    .btn-danger-ghost:hover {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+    }
+
+    /* Add Event Form */
+    .event-form {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: end;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .time-select-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .time-select {
+      min-height: 44px;
+      min-width: 68px;
+      padding: 0 28px 0 12px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-primary);
+      background-color: var(--bg-surface);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%2343544c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      appearance: none;
+      -webkit-appearance: none;
+      cursor: pointer;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .time-select:hover {
+      border-color: var(--accent);
+    }
+
+    .time-select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-ring);
+    }
+
+    .time-separator {
+      font-weight: 700;
+      color: var(--ink-muted);
+      user-select: none;
+    }
+
+    .text-input {
+      width: 100%;
+      min-height: 44px;
+      padding: 0 14px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      color: var(--ink-primary);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .text-input::placeholder {
+      color: #829089;
+    }
+
+    .text-input:hover {
+      border-color: var(--accent);
+    }
+
+    .text-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-ring);
+    }
+
+    .text-input.is-invalid {
+      border-color: var(--danger);
+      box-shadow: 0 0 0 3px rgba(197, 57, 41, 0.14);
+    }
+
+    .time-hint {
+      margin: 8px 0 0;
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+    }
+
+    .form-error {
+      margin: 10px 0 0;
+      padding: 10px 12px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--danger);
+      background: var(--danger-soft);
+      border: 1px solid var(--danger-border);
+      border-radius: var(--radius-sm);
+    }
+
+    .form-error[hidden] {
+      display: none;
+    }
+
+    /* Event List */
+    .list-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .list-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .event-count {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-secondary);
+      background: var(--bg-sage);
+      border-radius: 999px;
+    }
+
+    .empty-state {
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--ink-muted);
+      font-size: 0.95rem;
+      background: var(--bg-subtle);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+    }
+
+    .empty-state[hidden] {
+      display: none;
+    }
+
+    .event-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    @keyframes item-enter {
+      from {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .event-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-item);
+      animation: item-enter 0.18s ease-out;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .event-item:hover {
+      border-color: var(--border-strong);
+      box-shadow: 0 3px 10px rgba(26, 40, 34, 0.05);
+    }
+
+    .event-item.is-editing {
+      flex-direction: column;
+      align-items: stretch;
+      background: var(--bg-subtle);
+      border-color: #b7d4c6;
+    }
+
+    .event-main {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .event-time {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 66px;
+      padding: 4px 10px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+      background: var(--bg-sage);
+      border-radius: var(--radius-sm);
+    }
+
+    .event-title {
+      margin: 2px 0 0;
+      font-size: 0.98rem;
+      font-weight: 500;
+      color: var(--ink-primary);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .event-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .edit-form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .edit-fields {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 10px;
+      align-items: center;
+    }
+
+    .edit-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .edit-error {
+      margin: 0;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--danger);
+    }
+
+    .edit-error[hidden] {
+      display: none;
+    }
+
+    .storage-note {
+      margin: 18px 4px 0;
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+      text-align: center;
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 640px) {
+      .app-shell {
+        padding: 24px 14px 48px;
+      }
+
+      .card-section {
+        padding: 18px 16px;
+      }
+
+      .date-header-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .date-nav-controls {
+        width: 100%;
+      }
+
+      .date-input {
+        flex: 1 1 100%;
+        width: 100%;
+      }
+
+      .date-nav-controls .btn {
+        flex: 1 1 auto;
+      }
+
+      .event-form {
+        grid-template-columns: 1fr;
+        align-items: stretch;
+      }
+
+      .time-select-group {
+        width: 100%;
+      }
+
+      .time-select {
+        flex: 1;
+      }
+
+      .event-form .btn-primary {
+        width: 100%;
+      }
+
+      .event-item {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+      }
+
+      .event-actions {
+        justify-content: flex-end;
+        border-top: 1px solid var(--border-soft);
+        padding-top: 8px;
+      }
+
+      .edit-fields {
+        grid-template-columns: 1fr;
+      }
+
+      .edit-actions .btn {
+        flex: 1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="page-header">
+      <p class="eyebrow">留一點空間，安排今天</p>
+      <h1 class="page-title">簡易每日行事曆</h1>
+      <p class="page-subtitle">新增行程、整理日常，讓每一天都一目了然。</p>
+    </header>
+
+    <section class="calendar-card" aria-label="每日行程管理">
+      <!-- Date selection -->
+      <div class="card-section date-section">
+        <div class="date-header-row">
+          <div class="date-picker-group">
+            <label class="field-label" for="date-picker">查看日期</label>
+            <div class="date-nav-controls">
+              <button type="button" class="btn btn-secondary" id="prev-day-btn" aria-label="切換至前一天">前一天</button>
+              <input type="date" class="date-input" id="date-picker" aria-label="選擇日期">
+              <button type="button" class="btn btn-secondary" id="next-day-btn" aria-label="切換至後一天">後一天</button>
+            </div>
+          </div>
+          <button type="button" class="btn btn-secondary" id="today-btn">回到今天</button>
+        </div>
+
+        <div class="selected-date-meta">
+          <p class="selected-date-text" id="selected-date-label"></p>
+          <span class="today-badge" id="today-badge">今天</span>
+        </div>
+      </div>
+
+      <!-- Add event form -->
+      <div class="card-section">
+        <form class="event-form" id="add-event-form" novalidate>
+          <div class="form-field">
+            <label class="field-label" for="hour-select">時間（24 小時制）</label>
+            <div class="time-select-group">
+              <select class="time-select" id="hour-select" aria-label="小時（24小時制）"></select>
+              <span class="time-separator" aria-hidden="true">:</span>
+              <select class="time-select" id="minute-select" aria-label="分鐘（10分為區間）"></select>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label class="field-label" for="title-input">行程名稱</label>
+            <input
+              type="text"
+              class="text-input"
+              id="title-input"
+              placeholder="例如：團隊會議"
+              maxlength="120"
+              autocomplete="off"
+            >
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="add-btn">新增行程</button>
+        </form>
+        <p class="time-hint">預設時間為 00:00，分鐘以 10 分鐘為區間（00、10、20、30、40、50）。</p>
+        <p class="form-error" id="form-error" role="alert" hidden></p>
+      </div>
+
+      <!-- Event list -->
+      <div class="card-section">
+        <div class="list-header">
+          <h2 class="list-title" id="list-heading">今日行程</h2>
+          <span class="event-count" id="event-count">0 筆行程</span>
+        </div>
+
+        <div class="empty-state" id="empty-state">這一天還沒有行程，新增一筆開始安排吧。</div>
+        <ul class="event-list" id="event-list" aria-live="polite"></ul>
+      </div>
+    </section>
+
+    <p class="storage-note">行程資料保存在目前瀏覽器與網址的本機儲存空間（localStorage），重新整理後仍會保留。</p>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const STORAGE_KEY = "daily_calendar_events_v1";
+      const MINUTE_OPTIONS = ["00", "10", "20", "30", "40", "50"];
+      const WEEKDAY_NAMES = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
+
+      // DOM elements
+      const datePicker = document.getElementById("date-picker");
+      const prevDayBtn = document.getElementById("prev-day-btn");
+      const nextDayBtn = document.getElementById("next-day-btn");
+      const todayBtn = document.getElementById("today-btn");
+      const selectedDateLabel = document.getElementById("selected-date-label");
+      const todayBadge = document.getElementById("today-badge");
+      const listHeading = document.getElementById("list-heading");
+
+      const addForm = document.getElementById("add-event-form");
+      const hourSelect = document.getElementById("hour-select");
+      const minuteSelect = document.getElementById("minute-select");
+      const titleInput = document.getElementById("title-input");
+      const formError = document.getElementById("form-error");
+
+      const eventCount = document.getElementById("event-count");
+      const emptyState = document.getElementById("empty-state");
+      const eventList = document.getElementById("event-list");
+
+      // Utilities
+      function pad2(num) {
+        return String(num).padStart(2, "0");
+      }
+
+      function formatLocalDateKey(date) {
+        return (
+          date.getFullYear() +
+          "-" +
+          pad2(date.getMonth() + 1) +
+          "-" +
+          pad2(date.getDate())
+        );
+      }
+
+      function getLocalTodayKey() {
+        return formatLocalDateKey(new Date());
+      }
+
+      function parseDateKey(dateKey) {
+        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+        if (!match) {
+          return null;
+        }
+        const year = Number(match[1]);
+        const month = Number(match[2]);
+        const day = Number(match[3]);
+        const date = new Date(year, month - 1, day);
+        if (
+          date.getFullYear() !== year ||
+          date.getMonth() !== month - 1 ||
+          date.getDate() !== day
+        ) {
+          return null;
+        }
+        return date;
+      }
+
+      function shiftDateKey(dateKey, deltaDays) {
+        const base = parseDateKey(dateKey) || new Date();
+        const shifted = new Date(base.getFullYear(), base.getMonth(), base.getDate() + deltaDays);
+        return formatLocalDateKey(shifted);
+      }
+
+      function formatDisplayDate(dateKey) {
+        const date = parseDateKey(dateKey);
+        if (!date) {
+          return dateKey;
+        }
+        const weekday = WEEKDAY_NAMES[date.getDay()];
+        return (
+          date.getFullYear() +
+          " 年 " +
+          (date.getMonth() + 1) +
+          " 月 " +
+          date.getDate() +
+          " 日（" +
+          weekday +
+          "）"
+        );
+      }
+
+      function createEventId() {
+        if (window.crypto && typeof window.crypto.randomUUID === "function") {
+          return window.crypto.randomUUID();
+        }
+        return "evt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
+      }
+
+      function populateTimeSelects(hSelect, mSelect, selectedHour, selectedMinute) {
+        hSelect.textContent = "";
+        for (let h = 0; h < 24; h += 1) {
+          const val = pad2(h);
+          const option = document.createElement("option");
+          option.value = val;
+          option.textContent = val;
+          hSelect.appendChild(option);
+        }
+        hSelect.value = selectedHour;
+
+        mSelect.textContent = "";
+        const minuteChoices = MINUTE_OPTIONS.slice();
+        if (selectedMinute && !minuteChoices.includes(selectedMinute)) {
+          minuteChoices.push(selectedMinute);
+          minuteChoices.sort();
+        }
+        minuteChoices.forEach(function (val) {
+          const option = document.createElement("option");
+          option.value = val;
+          option.textContent = val;
+          mSelect.appendChild(option);
+        });
+        mSelect.value = selectedMinute;
+      }
+
+      function resetAddTimeToDefault() {
+        hourSelect.value = "00";
+        minuteSelect.value = "00";
+      }
+
+      // Storage
+      function loadAllEvents() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            return {};
+          }
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+            return {};
+          }
+          return parsed;
+        } catch (err) {
+          return {};
+        }
+      }
+
+      function saveAllEvents(data) {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+          return true;
+        } catch (err) {
+          showFormError("無法寫入瀏覽器儲存空間，請確認瀏覽器是否允許 localStorage。");
+          return false;
+        }
+      }
+
+      function getSortedEvents(dateKey) {
+        const items = Array.isArray(allEvents[dateKey]) ? allEvents[dateKey].slice() : [];
+        return items.sort(function (a, b) {
+          const timeCmp = String(a.time || "").localeCompare(String(b.time || ""));
+          if (timeCmp !== 0) {
+            return timeCmp;
+          }
+          return String(a.id || "").localeCompare(String(b.id || ""));
+        });
+      }
+
+      // Validation error helpers
+      function showFormError(message) {
+        formError.textContent = message;
+        formError.hidden = false;
+        titleInput.classList.add("is-invalid");
+      }
+
+      function clearFormError() {
+        formError.textContent = "";
+        formError.hidden = true;
+        titleInput.classList.remove("is-invalid");
+      }
+
+      // Application state
+      let allEvents = loadAllEvents();
+      let selectedDate = getLocalTodayKey();
+      let editingEventId = null;
+
+      // Render
+      function renderDateHeader() {
+        datePicker.value = selectedDate;
+        selectedDateLabel.textContent = formatDisplayDate(selectedDate);
+        const isToday = selectedDate === getLocalTodayKey();
+        todayBadge.hidden = !isToday;
+        listHeading.textContent = isToday ? "今日行程" : "當日行程";
+      }
+
+      function createViewRow(item) {
+        const li = document.createElement("li");
+        li.className = "event-item";
+        li.dataset.eventId = item.id;
+
+        const main = document.createElement("div");
+        main.className = "event-main";
+
+        const timeBadge = document.createElement("span");
+        timeBadge.className = "event-time";
+        timeBadge.textContent = item.time;
+
+        const titleEl = document.createElement("p");
+        titleEl.className = "event-title";
+        titleEl.textContent = item.title;
+
+        main.appendChild(timeBadge);
+        main.appendChild(titleEl);
+
+        const actions = document.createElement("div");
+        actions.className = "event-actions";
+
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "btn btn-ghost";
+        editBtn.textContent = "編輯";
+        editBtn.setAttribute("aria-label", "編輯行程 " + item.time + " " + item.title);
+        editBtn.addEventListener("click", function () {
+          editingEventId = item.id;
+          clearFormError();
+          renderEvents();
+        });
+
+        const deleteBtn = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.className = "btn btn-danger-ghost";
+        deleteBtn.textContent = "刪除";
+        deleteBtn.setAttribute("aria-label", "刪除行程 " + item.time + " " + item.title);
+        deleteBtn.addEventListener("click", function () {
+          deleteEvent(item.id);
+        });
+
+        actions.appendChild(editBtn);
+        actions.appendChild(deleteBtn);
+
+        li.appendChild(main);
+        li.appendChild(actions);
+        return li;
+      }
+
+      function createEditRow(item) {
+        const li = document.createElement("li");
+        li.className = "event-item is-editing";
+        li.dataset.eventId = item.id;
+
+        const form = document.createElement("form");
+        form.className = "edit-form";
+        form.noValidate = true;
+
+        const fields = document.createElement("div");
+        fields.className = "edit-fields";
+
+        const timeGroup = document.createElement("div");
+        timeGroup.className = "time-select-group";
+
+        const parts = String(item.time || "00:00").split(":");
+        const currentHour = parts[0] && /^\d{2}$/.test(parts[0]) ? parts[0] : "00";
+        const currentMinute = parts[1] && /^\d{2}$/.test(parts[1]) ? parts[1] : "00";
+
+        const editHour = document.createElement("select");
+        editHour.className = "time-select";
+        editHour.setAttribute("aria-label", "編輯小時（24小時制）");
+
+        const sep = document.createElement("span");
+        sep.className = "time-separator";
+        sep.setAttribute("aria-hidden", "true");
+        sep.textContent = ":";
+
+        const editMinute = document.createElement("select");
+        editMinute.className = "time-select";
+        editMinute.setAttribute("aria-label", "編輯分鐘（10分為區間）");
+
+        populateTimeSelects(editHour, editMinute, currentHour, currentMinute);
+
+        timeGroup.appendChild(editHour);
+        timeGroup.appendChild(sep);
+        timeGroup.appendChild(editMinute);
+
+        const editTitle = document.createElement("input");
+        editTitle.type = "text";
+        editTitle.className = "text-input";
+        editTitle.value = item.title;
+        editTitle.maxLength = 120;
+        editTitle.autocomplete = "off";
+        editTitle.setAttribute("aria-label", "編輯行程名稱");
+
+        fields.appendChild(timeGroup);
+        fields.appendChild(editTitle);
+
+        const editError = document.createElement("p");
+        editError.className = "edit-error";
+        editError.setAttribute("role", "alert");
+        editError.hidden = true;
+
+        const actions = document.createElement("div");
+        actions.className = "edit-actions";
+
+        const cancelBtn = document.createElement("button");
+        cancelBtn.type = "button";
+        cancelBtn.className = "btn btn-secondary";
+        cancelBtn.textContent = "取消";
+        cancelBtn.addEventListener("click", function () {
+          editingEventId = null;
+          renderEvents();
+        });
+
+        const saveBtn = document.createElement("button");
+        saveBtn.type = "submit";
+        saveBtn.className = "btn btn-primary";
+        saveBtn.textContent = "儲存";
+
+        actions.appendChild(cancelBtn);
+        actions.appendChild(saveBtn);
+
+        form.appendChild(fields);
+        form.appendChild(editError);
+        form.appendChild(actions);
+
+        editTitle.addEventListener("input", function () {
+          if (!editError.hidden) {
+            editError.hidden = true;
+            editError.textContent = "";
+            editTitle.classList.remove("is-invalid");
+          }
+        });
+
+        form.addEventListener("keydown", function (event) {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            editingEventId = null;
+            renderEvents();
+          }
+        });
+
+        form.addEventListener("submit", function (event) {
+          event.preventDefault();
+          const trimmed = editTitle.value.trim();
+          if (trimmed === "") {
+            editError.textContent = "請輸入行程名稱（不可為空白）";
+            editError.hidden = false;
+            editTitle.classList.add("is-invalid");
+            editTitle.focus();
+            return;
+          }
+          const newTime = editHour.value + ":" + editMinute.value;
+          updateEvent(item.id, newTime, trimmed);
+        });
+
+        li.appendChild(form);
+        window.requestAnimationFrame(function () {
+          editTitle.focus();
+          editTitle.setSelectionRange(editTitle.value.length, editTitle.value.length);
+        });
+        return li;
+      }
+
+      function renderEvents() {
+        const items = getSortedEvents(selectedDate);
+        eventCount.textContent = items.length + " 筆行程";
+        eventList.textContent = "";
+
+        if (items.length === 0) {
+          emptyState.hidden = false;
+          return;
+        }
+
+        emptyState.hidden = true;
+        items.forEach(function (item) {
+          if (item.id === editingEventId) {
+            eventList.appendChild(createEditRow(item));
+          } else {
+            eventList.appendChild(createViewRow(item));
+          }
+        });
+      }
+
+      function render() {
+        renderDateHeader();
+        renderEvents();
+      }
+
+      // Mutations
+      function setSelectedDate(nextDateKey) {
+        if (!parseDateKey(nextDateKey)) {
+          return;
+        }
+        selectedDate = nextDateKey;
+        editingEventId = null;
+        clearFormError();
+        render();
+      }
+
+      function addEvent(time, title) {
+        const existing = Array.isArray(allEvents[selectedDate]) ? allEvents[selectedDate].slice() : [];
+        existing.push({
+          id: createEventId(),
+          time: time,
+          title: title
+        });
+        allEvents[selectedDate] = existing;
+        saveAllEvents(allEvents);
+        editingEventId = null;
+        renderEvents();
+      }
+
+      function updateEvent(eventId, newTime, newTitle) {
+        const existing = Array.isArray(allEvents[selectedDate]) ? allEvents[selectedDate].slice() : [];
+        const updated = existing.map(function (item) {
+          if (item.id === eventId) {
+            return {
+              id: item.id,
+              time: newTime,
+              title: newTitle
+            };
+          }
+          return item;
+        });
+        allEvents[selectedDate] = updated;
+        saveAllEvents(allEvents);
+        editingEventId = null;
+        renderEvents();
+      }
+
+      function deleteEvent(eventId) {
+        const existing = Array.isArray(allEvents[selectedDate]) ? allEvents[selectedDate] : [];
+        const remaining = existing.filter(function (item) {
+          return item.id !== eventId;
+        });
+        if (remaining.length === 0) {
+          delete allEvents[selectedDate];
+        } else {
+          allEvents[selectedDate] = remaining;
+        }
+        saveAllEvents(allEvents);
+        if (editingEventId === eventId) {
+          editingEventId = null;
+        }
+        renderEvents();
+      }
+
+      // Event bindings
+      datePicker.addEventListener("change", function () {
+        if (datePicker.value) {
+          setSelectedDate(datePicker.value);
+        } else {
+          datePicker.value = selectedDate;
+        }
+      });
+
+      prevDayBtn.addEventListener("click", function () {
+        setSelectedDate(shiftDateKey(selectedDate, -1));
+      });
+
+      nextDayBtn.addEventListener("click", function () {
+        setSelectedDate(shiftDateKey(selectedDate, 1));
+      });
+
+      todayBtn.addEventListener("click", function () {
+        setSelectedDate(getLocalTodayKey());
+      });
+
+      titleInput.addEventListener("input", function () {
+        if (!formError.hidden) {
+          clearFormError();
+        }
+      });
+
+      addForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        const trimmedTitle = titleInput.value.trim();
+        if (trimmedTitle === "") {
+          showFormError("請輸入行程名稱（不可為空白）");
+          titleInput.focus();
+          return;
+        }
+        clearFormError();
+        const time = hourSelect.value + ":" + minuteSelect.value;
+        addEvent(time, trimmedTitle);
+        titleInput.value = "";
+        resetAddTimeToDefault();
+        titleInput.focus();
+      });
+
+      // Initialize
+      populateTimeSelects(hourSelect, minuteSelect, "00", "00");
+      render();
+    })();
+  </script>
+</body>
+</html>

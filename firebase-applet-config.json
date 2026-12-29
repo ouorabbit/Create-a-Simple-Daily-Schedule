@@ -1,0 +1,12 @@
+{
+  "apiKey": "AIzaSyBu5jzNu3DGo43wbkiUrRdLe321PDPlmhM",
+  "appId": "1:44917261770:web:3f48b6384786e3497fbb33",
+  "authDomain": "yachty-mountain-x6t0w.firebaseapp.com",
+  "messagingSenderId": "44917261770",
+  "projectId": "yachty-mountain-x6t0w",
+  "projectNumber": "44917261770",
+  "storageBucket": "yachty-mountain-x6t0w.firebasestorage.app",
+  "version": "2",
+  "firestoreDatabaseId": "daily-calendar-db",
+  "googleClientId": "YOUR_CLIENT_ID.apps.googleusercontent.com"
+}

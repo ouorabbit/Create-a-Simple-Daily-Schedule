@@ -3,8 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="我的每日行事曆：選擇日期，新增、編輯與刪除每日行程，自動依時間排序並儲存在瀏覽器本機。">
+  <meta name="description" content="我的每日行事曆（作者 B38B009 胡博皓）：使用 Google 帳號登入管理個人每日行程，雲端同步並可直接加入 Google 日曆。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f6f54'/%3E%3Crect x='6' y='9' width='20' height='17' rx='3' fill='%23ffffff'/%3E%3Crect x='6' y='9' width='20' height='5' rx='2' fill='%23cde5da'/%3E%3Crect x='10' y='6' width='2.5' height='5' rx='1.2' fill='%23f6c453'/%3E%3Crect x='19.5' y='6' width='2.5' height='5' rx='1.2' fill='%23f6c453'/%3E%3C/svg%3E">
   <title>我的每日行事曆</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
       --bg-canvas: #f5f7f4;
@@ -21,11 +23,18 @@
       --accent-hover: #175942;
       --accent-active: #124835;
       --accent-ring: rgba(31, 111, 84, 0.22);
+      --info: #1a56db;
+      --info-soft: #eff5ff;
+      --info-border: #c7d9fc;
       --danger: #c53929;
       --danger-soft: #fdf0ee;
       --danger-border: #f0c9c3;
+      --warn: #8a5300;
+      --warn-soft: #fff8ea;
+      --warn-border: #f1d69a;
       --shadow-card: 0 1px 2px rgba(26, 40, 34, 0.04), 0 8px 24px rgba(26, 40, 34, 0.05);
       --shadow-item: 0 1px 2px rgba(26, 40, 34, 0.03);
+      --shadow-modal: 0 18px 48px rgba(18, 30, 24, 0.22);
       --radius-lg: 18px;
       --radius-md: 12px;
       --radius-sm: 8px;
@@ -52,17 +61,31 @@
       -webkit-font-smoothing: antialiased;
     }
 
+    [hidden] {
+      display: none !important;
+    }
+
     .app-shell {
       width: 100%;
-      max-width: 760px;
+      max-width: 820px;
       margin: 0 auto;
-      padding: 40px 20px 64px;
+      padding: 36px 20px 64px;
     }
 
     /* Header */
     .page-header {
-      margin-bottom: 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 22px;
       padding: 0 4px;
+    }
+
+    .header-left {
+      min-width: 0;
+      flex: 1 1 320px;
     }
 
     .eyebrow {
@@ -73,19 +96,156 @@
       color: var(--accent);
     }
 
+    .title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px 12px;
+      margin-bottom: 6px;
+    }
+
     .page-title {
-      margin: 0 0 8px;
-      font-size: clamp(1.75rem, 4vw, 2.25rem);
+      margin: 0;
+      font-size: clamp(1.65rem, 3.8vw, 2.15rem);
       font-weight: 700;
       letter-spacing: -0.02em;
       line-height: 1.25;
       color: var(--ink-primary);
+      overflow-wrap: anywhere;
+    }
+
+    .author-credit {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--ink-muted);
+      letter-spacing: 0.02em;
+      white-space: nowrap;
     }
 
     .page-subtitle {
       margin: 0;
-      font-size: 0.96rem;
+      font-size: 0.95rem;
       color: var(--ink-muted);
+    }
+
+    /* User bar */
+    .user-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 8px 6px 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+      border-radius: 999px;
+      box-shadow: var(--shadow-item);
+      max-width: 100%;
+    }
+
+    .user-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: var(--bg-sage);
+    }
+
+    .user-avatar-fallback {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--bg-sage);
+      flex-shrink: 0;
+    }
+
+    .user-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      line-height: 1.25;
+    }
+
+    .user-name {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--ink-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 160px;
+    }
+
+    .user-email {
+      font-size: 0.75rem;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 160px;
+    }
+
+    .btn-signout {
+      min-height: 34px;
+      padding: 0 12px;
+      font-size: 0.82rem;
+      border-radius: 999px;
+    }
+
+    /* Alert / Status Banners */
+    .status-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 14px;
+      margin-bottom: 16px;
+      padding: 12px 16px;
+      font-size: 0.9rem;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+    }
+
+    .status-banner a {
+      color: inherit;
+      font-weight: 600;
+      text-decoration: underline;
+    }
+
+    .status-banner-error {
+      color: var(--danger);
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+    }
+
+    .status-banner-success {
+      color: var(--accent-active);
+      background: var(--bg-sage);
+      border-color: #bfdccc;
+    }
+
+    .status-banner-warn {
+      color: var(--warn);
+      background: var(--warn-soft);
+      border-color: var(--warn-border);
+    }
+
+    .banner-content {
+      flex: 1 1 240px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .banner-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
     }
 
     /* Main Workspace Card */
@@ -103,6 +263,139 @@
 
     .card-section + .card-section {
       border-top: 1px solid var(--border-soft);
+    }
+
+    /* Auth Gate & Loading */
+    .auth-card {
+      padding: 48px 28px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .auth-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-sage);
+      color: var(--accent);
+    }
+
+    .auth-title {
+      margin: 0;
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .auth-desc {
+      margin: 0;
+      max-width: 440px;
+      font-size: 0.95rem;
+      color: var(--ink-muted);
+    }
+
+    .auth-note {
+      margin: 4px 0 0;
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+    }
+
+    .auth-error {
+      margin: 4px 0 0;
+      max-width: 480px;
+      width: 100%;
+      padding: 10px 14px;
+      font-size: 0.875rem;
+      color: var(--danger);
+      background: var(--danger-soft);
+      border: 1px solid var(--danger-border);
+      border-radius: var(--radius-sm);
+      text-align: left;
+    }
+
+    .open-browser-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 40px;
+      padding: 0 16px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--bg-sage);
+      border: 1px solid #b7d4c6;
+      border-radius: var(--radius-sm);
+      text-decoration: none;
+      transition: background-color 0.16s ease;
+    }
+
+    .open-browser-link:hover {
+      background: var(--bg-sage-hover);
+    }
+
+    /* Official Google Branding Button */
+    .gsi-material-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 44px;
+      padding: 0 18px;
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 600;
+      line-height: 1;
+      color: #1f1f1f;
+      background-color: #ffffff;
+      border: 1px solid #747775;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+      transition: background-color 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, transform 0.1s ease;
+    }
+
+    .gsi-material-button:hover:not(:disabled) {
+      background-color: #f7f9f8;
+      border-color: #444746;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .gsi-material-button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .gsi-material-button:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 3px var(--accent-ring);
+    }
+
+    .gsi-material-button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .gsi-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .gsi-material-button-dark {
+      background-color: #131314;
+      color: #ffffff;
+      border-color: #444746;
+    }
+
+    .gsi-material-button-dark:hover:not(:disabled) {
+      background-color: #28292a;
+      border-color: #5e6163;
     }
 
     /* Date Controls */
@@ -209,7 +502,7 @@
       transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.1s ease, box-shadow 0.16s ease;
     }
 
-    .btn:active {
+    .btn:active:not(:disabled) {
       transform: translateY(1px);
     }
 
@@ -218,16 +511,27 @@
       box-shadow: 0 0 0 3px var(--accent-ring);
     }
 
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-sm {
+      min-height: 36px;
+      padding: 0 12px;
+      font-size: 0.84rem;
+    }
+
     .btn-primary {
       background: var(--accent);
       color: #ffffff;
     }
 
-    .btn-primary:hover {
+    .btn-primary:hover:not(:disabled) {
       background: var(--accent-hover);
     }
 
-    .btn-primary:active {
+    .btn-primary:active:not(:disabled) {
       background: var(--accent-active);
     }
 
@@ -237,10 +541,21 @@
       border-color: var(--border-strong);
     }
 
-    .btn-secondary:hover {
+    .btn-secondary:hover:not(:disabled) {
       background: var(--bg-sage);
       border-color: #b5cfc1;
       color: var(--ink-primary);
+    }
+
+    .btn-calendar {
+      background: var(--info-soft);
+      color: var(--info);
+      border-color: var(--info-border);
+    }
+
+    .btn-calendar:hover:not(:disabled) {
+      background: #e1ecff;
+      border-color: #a9c6fb;
     }
 
     .btn-ghost {
@@ -250,7 +565,7 @@
       padding: 0 12px;
     }
 
-    .btn-ghost:hover {
+    .btn-ghost:hover:not(:disabled) {
       background: var(--bg-sage);
       color: var(--ink-primary);
     }
@@ -262,7 +577,7 @@
       padding: 0 12px;
     }
 
-    .btn-danger-ghost:hover {
+    .btn-danger-ghost:hover:not(:disabled) {
       background: var(--danger-soft);
       border-color: var(--danger-border);
     }
@@ -374,17 +689,20 @@
       border-radius: var(--radius-sm);
     }
 
-    .form-error[hidden] {
-      display: none;
-    }
-
     /* Event List */
     .list-header {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px 12px;
       margin-bottom: 16px;
+    }
+
+    .list-header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
 
     .list-title {
@@ -416,10 +734,6 @@
       border-radius: var(--radius-md);
     }
 
-    .empty-state[hidden] {
-      display: none;
-    }
-
     .event-list {
       list-style: none;
       margin: 0;
@@ -444,7 +758,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
+      gap: 12px;
       padding: 14px 16px;
       background: var(--bg-surface);
       border: 1px solid var(--border-soft);
@@ -469,7 +783,7 @@
     .event-main {
       display: flex;
       align-items: flex-start;
-      gap: 14px;
+      gap: 12px;
       min-width: 0;
       flex: 1;
     }
@@ -479,7 +793,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: 66px;
+      min-width: 64px;
       padding: 4px 10px;
       font-size: 0.92rem;
       font-weight: 700;
@@ -487,6 +801,13 @@
       color: var(--accent);
       background: var(--bg-sage);
       border-radius: var(--radius-sm);
+    }
+
+    .event-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
     }
 
     .event-title {
@@ -498,9 +819,25 @@
       word-break: break-word;
     }
 
+    .gcal-synced-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .gcal-synced-link:hover {
+      text-decoration: underline;
+    }
+
     .event-actions {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
+      justify-content: flex-end;
       gap: 4px;
       flex-shrink: 0;
     }
@@ -533,10 +870,6 @@
       color: var(--danger);
     }
 
-    .edit-error[hidden] {
-      display: none;
-    }
-
     .storage-note {
       margin: 18px 4px 0;
       font-size: 0.82rem;
@@ -544,10 +877,111 @@
       text-align: center;
     }
 
+    /* Confirmation Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(18, 30, 24, 0.45);
+      backdrop-filter: blur(2px);
+    }
+
+    .modal-dialog {
+      width: 100%;
+      max-width: 480px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-modal);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .modal-desc {
+      margin: 0;
+      font-size: 0.92rem;
+      color: var(--ink-secondary);
+    }
+
+    .modal-preview-list {
+      list-style: none;
+      margin: 0;
+      padding: 10px 12px;
+      max-height: 200px;
+      overflow-y: auto;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .modal-preview-item {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      font-size: 0.9rem;
+      color: var(--ink-primary);
+    }
+
+    .modal-preview-time {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .modal-preview-title {
+      overflow-wrap: anywhere;
+    }
+
+    .modal-duration-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
     /* Responsive adjustments */
     @media (max-width: 640px) {
       .app-shell {
-        padding: 24px 14px 48px;
+        padding: 22px 14px 48px;
+      }
+
+      .page-header {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .user-bar {
+        justify-content: space-between;
+        width: 100%;
+      }
+
+      .user-name, .user-email {
+        max-width: 180px;
       }
 
       .card-section {
@@ -605,7 +1039,9 @@
         grid-template-columns: 1fr;
       }
 
-      .edit-actions .btn {
+      .edit-actions .btn,
+      .modal-actions .btn,
+      .modal-actions .gsi-material-button {
         flex: 1;
       }
     }
@@ -614,12 +1050,87 @@
 <body>
   <main class="app-shell">
     <header class="page-header">
-      <p class="eyebrow">留一點空間，安排今天</p>
-      <h1 class="page-title">我的每日行事曆</h1>
-      <p class="page-subtitle">新增行程、整理日常，讓每一天都一目了然。</p>
+      <div class="header-left">
+        <p class="eyebrow">留一點空間，安排今天</p>
+        <div class="title-row">
+          <h1 class="page-title" id="app-title">我的每日行事曆</h1>
+          <span class="author-credit">作者 B38B009 胡博皓</span>
+        </div>
+        <p class="page-subtitle">新增行程、雲端同步，並一鍵加入 Google 日曆。</p>
+      </div>
+
+      <div class="user-bar" id="user-bar" hidden>
+        <img class="user-avatar" id="user-avatar" alt="" referrerpolicy="no-referrer" hidden>
+        <span class="user-avatar-fallback" id="user-avatar-fallback" aria-hidden="true">使</span>
+        <div class="user-meta">
+          <span class="user-name" id="user-name"></span>
+          <span class="user-email" id="user-email"></span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-signout" id="signout-btn">登出</button>
+      </div>
     </header>
 
-    <section class="calendar-card" aria-label="每日行程管理">
+    <!-- Global status banners -->
+    <div class="status-banner status-banner-error" id="app-alert" role="alert" hidden>
+      <div class="banner-content" id="app-alert-text"></div>
+      <div class="banner-actions" id="app-alert-actions"></div>
+    </div>
+
+    <div class="status-banner status-banner-success" id="app-success" role="status" hidden>
+      <div class="banner-content" id="app-success-text"></div>
+      <div class="banner-actions">
+        <a id="app-success-link" href="#" target="_blank" rel="noopener noreferrer" hidden>開啟 Google 日曆</a>
+        <button type="button" class="btn btn-ghost btn-sm" id="app-success-close">關閉</button>
+      </div>
+    </div>
+
+    <div class="status-banner status-banner-warn" id="migration-banner" hidden>
+      <div class="banner-content" id="migration-text"></div>
+      <div class="banner-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="migration-import-btn">匯入至雲端</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="migration-dismiss-btn">略過</button>
+      </div>
+    </div>
+
+    <!-- Loading state -->
+    <section class="calendar-card" id="auth-loading" aria-live="polite">
+      <div class="auth-card">
+        <p class="auth-desc">正在確認登入狀態…</p>
+      </div>
+    </section>
+
+    <!-- Login Wall -->
+    <section class="calendar-card" id="auth-gate" aria-label="Google 帳號登入" hidden>
+      <div class="auth-card">
+        <div class="auth-icon" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="3"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+          </svg>
+        </div>
+        <h2 class="auth-title">請先使用 Google 帳號登入</h2>
+        <p class="auth-desc">登入後即可檢視與管理您的個人每日行事曆，並將規劃好的行程安全加入您的 Google 日曆。</p>
+
+        <button type="button" class="gsi-material-button gsi-material-button-dark" id="signin-btn">
+          <svg version="1.1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" class="gsi-icon" aria-hidden="true">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+          </svg>
+          <span>使用 Google 帳號登入</span>
+        </button>
+
+        <div class="auth-error" id="auth-error" role="alert" hidden></div>
+        <a class="open-browser-link" id="open-in-browser-link" href="#" target="_blank" rel="noopener noreferrer" hidden>在新分頁開啟以登入</a>
+        <p class="auth-note">您的行程僅限您本人帳號存取（Firestore 安全規則保護）。</p>
+      </div>
+    </section>
+
+    <!-- Main Calendar Workspace (shown only after login) -->
+    <section class="calendar-card" id="calendar-workspace" aria-label="每日行程管理" hidden>
       <!-- Date selection -->
       <div class="card-section date-section">
         <div class="date-header-row">
@@ -673,8 +1184,11 @@
       <!-- Event list -->
       <div class="card-section">
         <div class="list-header">
-          <h2 class="list-title" id="list-heading">今日行程</h2>
-          <span class="event-count" id="event-count">0 筆行程</span>
+          <div class="list-header-left">
+            <h2 class="list-title" id="list-heading">今日行程</h2>
+            <span class="event-count" id="event-count">0 筆行程</span>
+          </div>
+          <button type="button" class="btn btn-calendar btn-sm" id="batch-gcal-btn" hidden>整日加入 Google 日曆</button>
         </div>
 
         <div class="empty-state" id="empty-state">這天還沒有行程</div>
@@ -682,498 +1196,1212 @@
       </div>
     </section>
 
-    <p class="storage-note">行程資料保存在目前瀏覽器與網址的本機儲存空間（localStorage），重新整理後仍會保留。</p>
+    <p class="storage-note" id="storage-note">行程資料儲存於您的個人雲端空間（Firebase Firestore），跨裝置登入即可同步。</p>
   </main>
 
-  <script>
-    (function () {
-      "use strict";
+  <!-- Google Calendar Confirmation Modal -->
+  <div class="modal-backdrop" id="gcal-modal-backdrop" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="gcal-modal-title">
+      <h2 class="modal-title" id="gcal-modal-title">確認加入 Google 日曆</h2>
+      <p class="modal-desc" id="gcal-modal-desc">將以下行程加入您的 Google 日曆（主要日曆）：</p>
+      <ul class="modal-preview-list" id="gcal-modal-list"></ul>
+      <div class="modal-duration-row">
+        <label class="field-label" for="gcal-duration-select">每筆行程預設時長</label>
+        <select class="time-select" id="gcal-duration-select">
+          <option value="30">30 分鐘</option>
+          <option value="60" selected>1 小時</option>
+          <option value="120">2 小時</option>
+        </select>
+      </div>
+      <p class="form-error" id="gcal-modal-error" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="gcal-cancel-btn">取消</button>
+        <button type="button" class="gsi-material-button gsi-material-button-dark" id="gcal-confirm-btn">
+          <svg version="1.1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" class="gsi-icon" aria-hidden="true">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+          </svg>
+          <span id="gcal-confirm-text">確認加入 Google 日曆</span>
+        </button>
+      </div>
+    </div>
+  </div>
 
-      const STORAGE_KEY = "daily_calendar_events_v1";
-      const MINUTE_OPTIONS = ["00", "10", "20", "30", "40", "50"];
-      const WEEKDAY_NAMES = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      query,
+      where,
+      onSnapshot,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
-      // DOM elements
-      const datePicker = document.getElementById("date-picker");
-      const prevDayBtn = document.getElementById("prev-day-btn");
-      const nextDayBtn = document.getElementById("next-day-btn");
-      const todayBtn = document.getElementById("today-btn");
-      const selectedDateLabel = document.getElementById("selected-date-label");
-      const todayBadge = document.getElementById("today-badge");
-      const listHeading = document.getElementById("list-heading");
+    const DEFAULT_TITLE = "我的每日行事曆";
+    const LEGACY_STORAGE_KEY = "daily_calendar_events_v1";
+    const MIGRATION_DISMISSED_KEY = "daily_calendar_migration_dismissed_v1";
+    const MINUTE_OPTIONS = ["00", "10", "20", "30", "40", "50"];
+    const WEEKDAY_NAMES = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
 
-      const addForm = document.getElementById("add-event-form");
-      const hourSelect = document.getElementById("hour-select");
-      const minuteSelect = document.getElementById("minute-select");
-      const titleInput = document.getElementById("title-input");
-      const formError = document.getElementById("form-error");
+    // Google Calendar OAuth scope (least-privilege)
+    const CALENDAR_SCOPES = ["https://www.googleapis.com/auth/calendar.events"];
+    const DEFAULT_EXPIRY_S = 3599;
+    const EXPIRY_BUFFER_S = 300;
+    const AUTH_TIMEOUT_MS = 60_000;
 
-      const eventCount = document.getElementById("event-count");
-      const emptyState = document.getElementById("empty-state");
-      const eventList = document.getElementById("event-list");
+    // Operation types for structured Firestore errors
+    const OperationType = {
+      CREATE: "create",
+      UPDATE: "update",
+      DELETE: "delete",
+      LIST: "list",
+      GET: "get",
+      WRITE: "write"
+    };
 
-      // Utilities
-      function pad2(num) {
-        return String(num).padStart(2, "0");
+    // DOM references
+    const appTitle = document.getElementById("app-title");
+    const userBar = document.getElementById("user-bar");
+    const userAvatar = document.getElementById("user-avatar");
+    const userAvatarFallback = document.getElementById("user-avatar-fallback");
+    const userNameEl = document.getElementById("user-name");
+    const userEmailEl = document.getElementById("user-email");
+    const signoutBtn = document.getElementById("signout-btn");
+
+    const appAlert = document.getElementById("app-alert");
+    const appAlertText = document.getElementById("app-alert-text");
+    const appAlertActions = document.getElementById("app-alert-actions");
+    const appSuccess = document.getElementById("app-success");
+    const appSuccessText = document.getElementById("app-success-text");
+    const appSuccessLink = document.getElementById("app-success-link");
+    const appSuccessClose = document.getElementById("app-success-close");
+
+    const migrationBanner = document.getElementById("migration-banner");
+    const migrationText = document.getElementById("migration-text");
+    const migrationImportBtn = document.getElementById("migration-import-btn");
+    const migrationDismissBtn = document.getElementById("migration-dismiss-btn");
+
+    const authLoading = document.getElementById("auth-loading");
+    const authGate = document.getElementById("auth-gate");
+    const signinBtn = document.getElementById("signin-btn");
+    const authError = document.getElementById("auth-error");
+    const openInBrowserLink = document.getElementById("open-in-browser-link");
+
+    const calendarWorkspace = document.getElementById("calendar-workspace");
+    const datePicker = document.getElementById("date-picker");
+    const prevDayBtn = document.getElementById("prev-day-btn");
+    const nextDayBtn = document.getElementById("next-day-btn");
+    const todayBtn = document.getElementById("today-btn");
+    const selectedDateLabel = document.getElementById("selected-date-label");
+    const todayBadge = document.getElementById("today-badge");
+    const listHeading = document.getElementById("list-heading");
+
+    const addForm = document.getElementById("add-event-form");
+    const hourSelect = document.getElementById("hour-select");
+    const minuteSelect = document.getElementById("minute-select");
+    const titleInput = document.getElementById("title-input");
+    const addBtn = document.getElementById("add-btn");
+    const formError = document.getElementById("form-error");
+
+    const eventCount = document.getElementById("event-count");
+    const batchGcalBtn = document.getElementById("batch-gcal-btn");
+    const emptyState = document.getElementById("empty-state");
+    const eventList = document.getElementById("event-list");
+
+    const gcalModalBackdrop = document.getElementById("gcal-modal-backdrop");
+    const gcalModalDesc = document.getElementById("gcal-modal-desc");
+    const gcalModalList = document.getElementById("gcal-modal-list");
+    const gcalDurationSelect = document.getElementById("gcal-duration-select");
+    const gcalModalError = document.getElementById("gcal-modal-error");
+    const gcalCancelBtn = document.getElementById("gcal-cancel-btn");
+    const gcalConfirmBtn = document.getElementById("gcal-confirm-btn");
+    const gcalConfirmText = document.getElementById("gcal-confirm-text");
+
+    // In-memory GSI token state ONLY (never localStorage/sessionStorage/IndexedDB)
+    let tokenClient = null;
+    let inFlightRequest = null;
+    let authInitialized = false;
+    let cachedAccessToken = null;
+    let tokenExpiryTime = null;
+    let pendingResolve = null;
+    let pendingReject = null;
+
+    // App state
+    let firebaseConfig = null;
+    let auth = null;
+    let db = null;
+    let currentUser = null;
+    let unsubEvents = null;
+    let allEvents = [];
+    let selectedDate = getLocalTodayKey();
+    let editingEventId = null;
+    let pendingGcalItems = [];
+    let gcalBusy = false;
+
+    // Utilities
+    function pad2(num) {
+      return String(num).padStart(2, "0");
+    }
+
+    function formatLocalDateKey(date) {
+      return date.getFullYear() + "-" + pad2(date.getMonth() + 1) + "-" + pad2(date.getDate());
+    }
+
+    function getLocalTodayKey() {
+      return formatLocalDateKey(new Date());
+    }
+
+    function parseDateKey(dateKey) {
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey || ""));
+      if (!match) return null;
+      const year = Number(match[1]);
+      const month = Number(match[2]);
+      const day = Number(match[3]);
+      const date = new Date(year, month - 1, day);
+      if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+        return null;
       }
+      return date;
+    }
 
-      function formatLocalDateKey(date) {
-        return (
-          date.getFullYear() +
-          "-" +
-          pad2(date.getMonth() + 1) +
-          "-" +
-          pad2(date.getDate())
-        );
+    function shiftDateKey(dateKey, deltaDays) {
+      const base = parseDateKey(dateKey) || new Date();
+      return formatLocalDateKey(new Date(base.getFullYear(), base.getMonth(), base.getDate() + deltaDays));
+    }
+
+    function formatDisplayDate(dateKey) {
+      const date = parseDateKey(dateKey);
+      if (!date) return dateKey;
+      const weekday = WEEKDAY_NAMES[date.getDay()];
+      return date.getFullYear() + " 年 " + (date.getMonth() + 1) + " 月 " + date.getDate() + " 日（" + weekday + "）";
+    }
+
+    function formatLocalRfc3339(date) {
+      const offsetMin = -date.getTimezoneOffset();
+      const sign = offsetMin >= 0 ? "+" : "-";
+      const absMin = Math.abs(offsetMin);
+      const offH = pad2(Math.floor(absMin / 60));
+      const offM = pad2(absMin % 60);
+      return (
+        date.getFullYear() + "-" +
+        pad2(date.getMonth() + 1) + "-" +
+        pad2(date.getDate()) + "T" +
+        pad2(date.getHours()) + ":" +
+        pad2(date.getMinutes()) + ":00" +
+        sign + offH + ":" + offM
+      );
+    }
+
+    function buildEventStartEnd(dateKey, timeStr, durationMinutes) {
+      const d = parseDateKey(dateKey) || new Date();
+      const parts = String(timeStr || "00:00").split(":");
+      const h = Number(parts[0]) || 0;
+      const m = Number(parts[1]) || 0;
+      const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m, 0, 0);
+      const end = new Date(start.getTime() + durationMinutes * 60 * 1000);
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Taipei";
+      return {
+        start: { dateTime: formatLocalRfc3339(start), timeZone },
+        end: { dateTime: formatLocalRfc3339(end), timeZone }
+      };
+    }
+
+    function isValidGoogleClientId(clientId) {
+      return typeof clientId === "string"
+        && clientId.endsWith(".apps.googleusercontent.com")
+        && !clientId.startsWith("YOUR_CLIENT_ID");
+    }
+
+    function populateTimeSelects(hSelect, mSelect, selectedHour, selectedMinute) {
+      hSelect.textContent = "";
+      for (let h = 0; h < 24; h += 1) {
+        const val = pad2(h);
+        const option = document.createElement("option");
+        option.value = val;
+        option.textContent = val;
+        hSelect.appendChild(option);
       }
+      hSelect.value = selectedHour;
 
-      function getLocalTodayKey() {
-        return formatLocalDateKey(new Date());
+      mSelect.textContent = "";
+      const minuteChoices = MINUTE_OPTIONS.slice();
+      if (selectedMinute && !minuteChoices.includes(selectedMinute)) {
+        minuteChoices.push(selectedMinute);
+        minuteChoices.sort();
       }
+      minuteChoices.forEach((val) => {
+        const option = document.createElement("option");
+        option.value = val;
+        option.textContent = val;
+        mSelect.appendChild(option);
+      });
+      mSelect.value = selectedMinute;
+    }
 
-      function parseDateKey(dateKey) {
-        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
-        if (!match) {
-          return null;
-        }
-        const year = Number(match[1]);
-        const month = Number(match[2]);
-        const day = Number(match[3]);
-        const date = new Date(year, month - 1, day);
-        if (
-          date.getFullYear() !== year ||
-          date.getMonth() !== month - 1 ||
-          date.getDate() !== day
-        ) {
-          return null;
-        }
-        return date;
+    function resetAddTimeToDefault() {
+      hourSelect.value = "00";
+      minuteSelect.value = "00";
+    }
+
+    function createGoogleIconSvg() {
+      const svgNS = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(svgNS, "svg");
+      svg.setAttribute("viewBox", "0 0 48 48");
+      svg.setAttribute("class", "gsi-icon");
+      svg.setAttribute("aria-hidden", "true");
+      const paths = [
+        ["#EA4335", "M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"],
+        ["#4285F4", "M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"],
+        ["#FBBC05", "M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"],
+        ["#34A853", "M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l7.98 6.19C6.51 42.62 14.62 48 24 48z"]
+      ];
+      paths.forEach(([fill, d]) => {
+        const p = document.createElementNS(svgNS, "path");
+        p.setAttribute("fill", fill);
+        p.setAttribute("d", d);
+        svg.appendChild(p);
+      });
+      return svg;
+    }
+
+    // Banner helpers
+    function showAlert(message, options = {}) {
+      appAlertText.textContent = message;
+      appAlertActions.textContent = "";
+      if (options.consoleUrl) {
+        const link = document.createElement("a");
+        link.href = options.consoleUrl;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.className = "btn btn-secondary btn-sm";
+        link.style.textDecoration = "none";
+        link.textContent = options.consoleLabel || "前往 Google Cloud Console";
+        appAlertActions.appendChild(link);
       }
-
-      function shiftDateKey(dateKey, deltaDays) {
-        const base = parseDateKey(dateKey) || new Date();
-        const shifted = new Date(base.getFullYear(), base.getMonth(), base.getDate() + deltaDays);
-        return formatLocalDateKey(shifted);
-      }
-
-      function formatDisplayDate(dateKey) {
-        const date = parseDateKey(dateKey);
-        if (!date) {
-          return dateKey;
-        }
-        const weekday = WEEKDAY_NAMES[date.getDay()];
-        return (
-          date.getFullYear() +
-          " 年 " +
-          (date.getMonth() + 1) +
-          " 月 " +
-          date.getDate() +
-          " 日（" +
-          weekday +
-          "）"
-        );
-      }
-
-      function createEventId() {
-        if (window.crypto && typeof window.crypto.randomUUID === "function") {
-          return window.crypto.randomUUID();
-        }
-        return "evt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
-      }
-
-      function populateTimeSelects(hSelect, mSelect, selectedHour, selectedMinute) {
-        hSelect.textContent = "";
-        for (let h = 0; h < 24; h += 1) {
-          const val = pad2(h);
-          const option = document.createElement("option");
-          option.value = val;
-          option.textContent = val;
-          hSelect.appendChild(option);
-        }
-        hSelect.value = selectedHour;
-
-        mSelect.textContent = "";
-        const minuteChoices = MINUTE_OPTIONS.slice();
-        if (selectedMinute && !minuteChoices.includes(selectedMinute)) {
-          minuteChoices.push(selectedMinute);
-          minuteChoices.sort();
-        }
-        minuteChoices.forEach(function (val) {
-          const option = document.createElement("option");
-          option.value = val;
-          option.textContent = val;
-          mSelect.appendChild(option);
-        });
-        mSelect.value = selectedMinute;
-      }
-
-      function resetAddTimeToDefault() {
-        hourSelect.value = "00";
-        minuteSelect.value = "00";
-      }
-
-      // Storage
-      function loadAllEvents() {
-        try {
-          const raw = window.localStorage.getItem(STORAGE_KEY);
-          if (!raw) {
-            return {};
-          }
-          const parsed = JSON.parse(raw);
-          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-            return {};
-          }
-          return parsed;
-        } catch (err) {
-          return {};
-        }
-      }
-
-      function saveAllEvents(data) {
-        try {
-          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-          return true;
-        } catch (err) {
-          showFormError("無法寫入瀏覽器儲存空間，請確認瀏覽器是否允許 localStorage。");
-          return false;
-        }
-      }
-
-      function getSortedEvents(dateKey) {
-        const items = Array.isArray(allEvents[dateKey]) ? allEvents[dateKey].slice() : [];
-        return items.sort(function (a, b) {
-          const timeCmp = String(a.time || "").localeCompare(String(b.time || ""));
-          if (timeCmp !== 0) {
-            return timeCmp;
-          }
-          return String(a.id || "").localeCompare(String(b.id || ""));
-        });
-      }
-
-      // Validation error helpers
-      function showFormError(message) {
-        formError.textContent = message;
-        formError.hidden = false;
-        titleInput.classList.add("is-invalid");
-      }
-
-      function clearFormError() {
-        formError.textContent = "";
-        formError.hidden = true;
-        titleInput.classList.remove("is-invalid");
-      }
-
-      // Application state
-      let allEvents = loadAllEvents();
-      let selectedDate = getLocalTodayKey();
-      let editingEventId = null;
-
-      // Render
-      function renderDateHeader() {
-        datePicker.value = selectedDate;
-        selectedDateLabel.textContent = formatDisplayDate(selectedDate);
-        const isToday = selectedDate === getLocalTodayKey();
-        todayBadge.hidden = !isToday;
-        listHeading.textContent = isToday ? "今日行程" : "當日行程";
-      }
-
-      function createViewRow(item) {
-        const li = document.createElement("li");
-        li.className = "event-item";
-        li.dataset.eventId = item.id;
-
-        const main = document.createElement("div");
-        main.className = "event-main";
-
-        const timeBadge = document.createElement("span");
-        timeBadge.className = "event-time";
-        timeBadge.textContent = item.time;
-
-        const titleEl = document.createElement("p");
-        titleEl.className = "event-title";
-        titleEl.textContent = item.title;
-
-        main.appendChild(timeBadge);
-        main.appendChild(titleEl);
-
-        const actions = document.createElement("div");
-        actions.className = "event-actions";
-
-        const editBtn = document.createElement("button");
-        editBtn.type = "button";
-        editBtn.className = "btn btn-ghost";
-        editBtn.textContent = "編輯";
-        editBtn.setAttribute("aria-label", "編輯行程 " + item.time + " " + item.title);
-        editBtn.addEventListener("click", function () {
-          editingEventId = item.id;
-          clearFormError();
-          renderEvents();
-        });
-
-        const deleteBtn = document.createElement("button");
-        deleteBtn.type = "button";
-        deleteBtn.className = "btn btn-danger-ghost";
-        deleteBtn.textContent = "刪除";
-        deleteBtn.setAttribute("aria-label", "刪除行程 " + item.time + " " + item.title);
-        deleteBtn.addEventListener("click", function () {
-          deleteEvent(item.id);
-        });
-
-        actions.appendChild(editBtn);
-        actions.appendChild(deleteBtn);
-
-        li.appendChild(main);
-        li.appendChild(actions);
-        return li;
-      }
-
-      function createEditRow(item) {
-        const li = document.createElement("li");
-        li.className = "event-item is-editing";
-        li.dataset.eventId = item.id;
-
-        const form = document.createElement("form");
-        form.className = "edit-form";
-        form.noValidate = true;
-
-        const fields = document.createElement("div");
-        fields.className = "edit-fields";
-
-        const timeGroup = document.createElement("div");
-        timeGroup.className = "time-select-group";
-
-        const parts = String(item.time || "00:00").split(":");
-        const currentHour = parts[0] && /^\d{2}$/.test(parts[0]) ? parts[0] : "00";
-        const currentMinute = parts[1] && /^\d{2}$/.test(parts[1]) ? parts[1] : "00";
-
-        const editHour = document.createElement("select");
-        editHour.className = "time-select";
-        editHour.setAttribute("aria-label", "編輯小時（24小時制）");
-
-        const sep = document.createElement("span");
-        sep.className = "time-separator";
-        sep.setAttribute("aria-hidden", "true");
-        sep.textContent = ":";
-
-        const editMinute = document.createElement("select");
-        editMinute.className = "time-select";
-        editMinute.setAttribute("aria-label", "編輯分鐘（10分為區間）");
-
-        populateTimeSelects(editHour, editMinute, currentHour, currentMinute);
-
-        timeGroup.appendChild(editHour);
-        timeGroup.appendChild(sep);
-        timeGroup.appendChild(editMinute);
-
-        const editTitle = document.createElement("input");
-        editTitle.type = "text";
-        editTitle.className = "text-input";
-        editTitle.value = item.title;
-        editTitle.maxLength = 120;
-        editTitle.autocomplete = "off";
-        editTitle.setAttribute("aria-label", "編輯行程名稱");
-
-        fields.appendChild(timeGroup);
-        fields.appendChild(editTitle);
-
-        const editError = document.createElement("p");
-        editError.className = "edit-error";
-        editError.setAttribute("role", "alert");
-        editError.hidden = true;
-
-        const actions = document.createElement("div");
-        actions.className = "edit-actions";
-
-        const cancelBtn = document.createElement("button");
-        cancelBtn.type = "button";
-        cancelBtn.className = "btn btn-secondary";
-        cancelBtn.textContent = "取消";
-        cancelBtn.addEventListener("click", function () {
-          editingEventId = null;
-          renderEvents();
-        });
-
-        const saveBtn = document.createElement("button");
-        saveBtn.type = "submit";
-        saveBtn.className = "btn btn-primary";
-        saveBtn.textContent = "儲存";
-
-        actions.appendChild(cancelBtn);
-        actions.appendChild(saveBtn);
-
-        form.appendChild(fields);
-        form.appendChild(editError);
-        form.appendChild(actions);
-
-        editTitle.addEventListener("input", function () {
-          if (!editError.hidden) {
-            editError.hidden = true;
-            editError.textContent = "";
-            editTitle.classList.remove("is-invalid");
+      if (options.showReauthButton) {
+        const reauthBtn = document.createElement("button");
+        reauthBtn.type = "button";
+        reauthBtn.className = "gsi-material-button btn-sm";
+        reauthBtn.appendChild(createGoogleIconSvg());
+        const span = document.createElement("span");
+        span.textContent = "重新授權 Google 日曆";
+        reauthBtn.appendChild(span);
+        reauthBtn.addEventListener("click", async () => {
+          try {
+            await getAccessToken({ interactive: true, prompt: "consent" });
+            clearAlert();
+            showSuccess("已完成 Google 日曆授權，現在可以重新加入行程。");
+          } catch (err) {
+            showAlert("Google 日曆授權失敗：" + (err instanceof Error ? err.message : String(err)));
           }
         });
+        appAlertActions.appendChild(reauthBtn);
+      }
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "btn btn-ghost btn-sm";
+      closeBtn.textContent = "關閉";
+      closeBtn.addEventListener("click", clearAlert);
+      appAlertActions.appendChild(closeBtn);
+      appAlert.hidden = false;
+    }
 
-        form.addEventListener("keydown", function (event) {
-          if (event.key === "Escape") {
-            event.preventDefault();
-            editingEventId = null;
-            renderEvents();
-          }
-        });
+    function clearAlert() {
+      appAlert.hidden = true;
+      appAlertText.textContent = "";
+      appAlertActions.textContent = "";
+    }
 
-        form.addEventListener("submit", function (event) {
-          event.preventDefault();
-          const trimmed = editTitle.value.trim();
-          if (trimmed === "") {
-            editError.textContent = "請輸入行程名稱（不可為空白）";
-            editError.hidden = false;
-            editTitle.classList.add("is-invalid");
-            editTitle.focus();
+    function showSuccess(message, linkUrl = "") {
+      appSuccessText.textContent = message;
+      if (linkUrl && linkUrl.startsWith("https://")) {
+        appSuccessLink.href = linkUrl;
+        appSuccessLink.hidden = false;
+      } else {
+        appSuccessLink.hidden = true;
+      }
+      appSuccess.hidden = false;
+    }
+
+    function clearSuccess() {
+      appSuccess.hidden = true;
+      appSuccessText.textContent = "";
+      appSuccessLink.hidden = true;
+    }
+
+    function showFormError(message) {
+      formError.textContent = message;
+      formError.hidden = false;
+      titleInput.classList.add("is-invalid");
+    }
+
+    function clearFormError() {
+      formError.textContent = "";
+      formError.hidden = true;
+      titleInput.classList.remove("is-invalid");
+    }
+
+    function showAuthError(message, showStandaloneLink = false) {
+      authError.textContent = message;
+      authError.hidden = false;
+      if (showStandaloneLink) {
+        openInBrowserLink.href = window.location.href;
+        openInBrowserLink.hidden = false;
+      } else {
+        openInBrowserLink.hidden = true;
+      }
+    }
+
+    function clearAuthError() {
+      authError.textContent = "";
+      authError.hidden = true;
+      openInBrowserLink.hidden = true;
+    }
+
+    // Structured Firestore Error Handler
+    function handleFirestoreError(error, operationType, path) {
+      const u = auth?.currentUser;
+      const errInfo = {
+        error: error instanceof Error ? error.message : String(error),
+        operationType,
+        path,
+        authInfo: {
+          userId: u?.uid ?? null,
+          email: u?.email ?? null,
+          emailVerified: u?.emailVerified ?? null,
+          isAnonymous: u?.isAnonymous ?? null,
+          tenantId: u?.tenantId ?? null,
+          providerInfo: u?.providerData?.map((p) => ({
+            providerId: p.providerId,
+            email: p.email
+          })) || []
+        }
+      };
+      console.error("Firestore Error: ", JSON.stringify(errInfo));
+      showAlert("雲端資料存取失敗：" + errInfo.error);
+      throw new Error(JSON.stringify(errInfo));
+    }
+
+    // Client-side GSI Token Manager (in-memory ONLY)
+    function setAccessToken(token, expiresInSeconds = DEFAULT_EXPIRY_S) {
+      cachedAccessToken = token;
+      tokenExpiryTime = Date.now() + (expiresInSeconds - EXPIRY_BUFFER_S) * 1000;
+    }
+
+    function hasValidAccessToken() {
+      return Boolean(cachedAccessToken && tokenExpiryTime && Date.now() < tokenExpiryTime);
+    }
+
+    function clearAccessToken() {
+      cachedAccessToken = null;
+      tokenExpiryTime = null;
+      const reject = pendingReject;
+      pendingResolve = null;
+      pendingReject = null;
+      inFlightRequest = null;
+      if (reject) reject(new Error("Authentication cleared"));
+    }
+
+    function initGoogleAuth(clientId) {
+      if (authInitialized || typeof window === "undefined" || !window.google?.accounts?.oauth2) return;
+      if (!isValidGoogleClientId(clientId)) return;
+
+      tokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: CALENDAR_SCOPES.join(" "),
+        callback: (res) => {
+          const resolve = pendingResolve;
+          const reject = pendingReject;
+          pendingResolve = null;
+          pendingReject = null;
+          if (res.error) {
+            if (reject) reject(new Error(res.error_description || res.error));
             return;
           }
-          const newTime = editHour.value + ":" + editMinute.value;
-          updateEvent(item.id, newTime, trimmed);
-        });
-
-        li.appendChild(form);
-        window.requestAnimationFrame(function () {
-          editTitle.focus();
-          editTitle.setSelectionRange(editTitle.value.length, editTitle.value.length);
-        });
-        return li;
-      }
-
-      function renderEvents() {
-        const items = getSortedEvents(selectedDate);
-        eventCount.textContent = items.length + " 筆行程";
-        eventList.textContent = "";
-
-        if (items.length === 0) {
-          emptyState.hidden = false;
-          return;
-        }
-
-        emptyState.hidden = true;
-        items.forEach(function (item) {
-          if (item.id === editingEventId) {
-            eventList.appendChild(createEditRow(item));
-          } else {
-            eventList.appendChild(createViewRow(item));
+          if (!res.access_token) {
+            if (reject) reject(new Error("No access_token returned by GSI."));
+            return;
           }
-        });
-      }
-
-      function render() {
-        renderDateHeader();
-        renderEvents();
-      }
-
-      // Mutations
-      function setSelectedDate(nextDateKey) {
-        if (!parseDateKey(nextDateKey)) {
-          return;
+          if (!resolve) return;
+          setAccessToken(res.access_token, res.expires_in || DEFAULT_EXPIRY_S);
+          resolve(res.access_token);
+        },
+        error_callback: (err) => {
+          const reject = pendingReject;
+          pendingResolve = null;
+          pendingReject = null;
+          if (reject) reject(new Error(err.message || err.type || "popup_closed_or_blocked"));
         }
-        selectedDate = nextDateKey;
-        editingEventId = null;
+      });
+      authInitialized = true;
+    }
+
+    async function getAccessToken(options = { interactive: true }) {
+      if (hasValidAccessToken() && cachedAccessToken) return cachedAccessToken;
+      if (!options.interactive) throw new Error("Not authenticated");
+      const clientId = firebaseConfig?.googleClientId || "";
+      if (!isValidGoogleClientId(clientId)) {
+        const projectId = firebaseConfig?.projectId || "";
+        const clientsUrl = projectId
+          ? `https://console.cloud.google.com/auth/clients?project=${encodeURIComponent(projectId)}&utm_source=antigravity`
+          : "";
+        showAlert(
+          "尚未設定 Google OAuth 2.0 用戶端 ID（googleClientId）。請前往 Google Cloud Console 建立或複製 Web 用戶端 ID，並填入 firebase-applet-config.json 後重新部署。",
+          clientsUrl ? { consoleUrl: clientsUrl, consoleLabel: "前往 OAuth 用戶端設定" } : {}
+        );
+        throw new Error("尚未設定有效的 Google OAuth 用戶端 ID（googleClientId）。");
+      }
+      if (!authInitialized) initGoogleAuth(clientId);
+      if (!tokenClient) {
+        throw new Error("Google 授權元件尚未載入完成，請稍後再試或重新整理頁面。");
+      }
+      if (inFlightRequest) return inFlightRequest;
+
+      const client = tokenClient;
+      inFlightRequest = new Promise((resolve, reject) => {
+        const tid = window.setTimeout(() => {
+          if (!pendingReject) return;
+          pendingResolve = null;
+          pendingReject = null;
+          inFlightRequest = null;
+          reject(new Error("timeout: Google 授權視窗逾時。"));
+        }, AUTH_TIMEOUT_MS);
+
+        pendingResolve = (t) => {
+          window.clearTimeout(tid);
+          inFlightRequest = null;
+          resolve(t);
+        };
+        pendingReject = (e) => {
+          window.clearTimeout(tid);
+          inFlightRequest = null;
+          reject(e);
+        };
+        try {
+          client.requestAccessToken(options.prompt !== undefined ? { prompt: options.prompt } : {});
+        } catch (err) {
+          window.clearTimeout(tid);
+          pendingResolve = null;
+          pendingReject = null;
+          inFlightRequest = null;
+          reject(err instanceof Error ? err : new Error(String(err)));
+        }
+      });
+      return inFlightRequest;
+    }
+
+    async function fetchWorkspaceApi(url, init = {}, options = { interactive: true }) {
+      const token = await getAccessToken({ interactive: options.interactive });
+      const headers = new Headers(init.headers || {});
+      headers.set("Authorization", `Bearer ${token}`);
+      if (init.body && !headers.has("Content-Type")) {
+        headers.set("Content-Type", "application/json");
+      }
+
+      const res = await fetch(url, { ...init, headers });
+      if (res.status === 401) {
+        clearAccessToken();
+        throw new Error("401 Unauthorized: Google 日曆授權已過期，請重新授權。");
+      }
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`Google Calendar API 錯誤 (${res.status}): ${errText || res.statusText}`);
+      }
+      return res.status === 204 ? undefined : await res.json();
+    }
+
+    // Legacy localStorage migration helper (opt-in click only)
+    function getLegacyLocalEvents() {
+      try {
+        if (window.localStorage.getItem(MIGRATION_DISMISSED_KEY) === "1") return [];
+        const raw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return [];
+        const flattened = [];
+        Object.keys(parsed).forEach((dateKey) => {
+          if (!parseDateKey(dateKey)) return;
+          const items = Array.isArray(parsed[dateKey]) ? parsed[dateKey] : [];
+          items.forEach((it) => {
+            const t = String(it?.time || "");
+            const title = String(it?.title || "").trim().slice(0, 120);
+            if (/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(t) && title.length >= 1) {
+              flattened.push({ date: dateKey, time: t, title });
+            }
+          });
+        });
+        return flattened;
+      } catch (err) {
+        return [];
+      }
+    }
+
+    function checkMigrationBanner() {
+      const legacy = getLegacyLocalEvents();
+      if (legacy.length === 0) {
+        migrationBanner.hidden = true;
+        return;
+      }
+      migrationText.textContent = `偵測到 ${legacy.length} 筆先前的本機行程，是否要匯入到您的雲端帳號？`;
+      migrationBanner.hidden = false;
+    }
+
+    // Rendering
+    function getUserCalendarLabel(user) {
+      if (!user) return DEFAULT_TITLE;
+      const rawName = (user.displayName && user.displayName.trim())
+        ? user.displayName.trim()
+        : (user.email ? user.email.split("@")[0] : "我的");
+      return rawName + "的行事曆";
+    }
+
+    function renderUserHeader(user) {
+      if (!user) {
+        appTitle.textContent = DEFAULT_TITLE;
+        document.title = DEFAULT_TITLE;
+        userBar.hidden = true;
+        return;
+      }
+      const calTitle = getUserCalendarLabel(user);
+      appTitle.textContent = calTitle;
+      document.title = calTitle;
+
+      const nameText = (user.displayName && user.displayName.trim()) ? user.displayName.trim() : "Google 使用者";
+      userNameEl.textContent = nameText;
+      userEmailEl.textContent = user.email || "";
+
+      if (user.photoURL && user.photoURL.startsWith("https://")) {
+        userAvatar.src = user.photoURL;
+        userAvatar.hidden = false;
+        userAvatarFallback.hidden = true;
+      } else {
+        userAvatar.hidden = true;
+        userAvatarFallback.textContent = nameText.charAt(0);
+        userAvatarFallback.hidden = false;
+      }
+      userBar.hidden = false;
+    }
+
+    function getEventsForSelectedDate() {
+      return allEvents
+        .filter((item) => item.date === selectedDate)
+        .sort((a, b) => {
+          const timeCmp = String(a.time || "").localeCompare(String(b.time || ""));
+          if (timeCmp !== 0) return timeCmp;
+          return String(a.id || "").localeCompare(String(b.id || ""));
+        });
+    }
+
+    function renderDateHeader() {
+      datePicker.value = selectedDate;
+      selectedDateLabel.textContent = formatDisplayDate(selectedDate);
+      const isToday = selectedDate === getLocalTodayKey();
+      todayBadge.hidden = !isToday;
+      listHeading.textContent = isToday ? "今日行程" : "當日行程";
+    }
+
+    function createViewRow(item) {
+      const li = document.createElement("li");
+      li.className = "event-item";
+      li.dataset.eventId = item.id;
+
+      const main = document.createElement("div");
+      main.className = "event-main";
+
+      const timeBadge = document.createElement("span");
+      timeBadge.className = "event-time";
+      timeBadge.textContent = item.time;
+
+      const titleWrap = document.createElement("div");
+      titleWrap.className = "event-title-wrap";
+
+      const titleEl = document.createElement("p");
+      titleEl.className = "event-title";
+      titleEl.textContent = item.title;
+      titleWrap.appendChild(titleEl);
+
+      if (item.googleEventLink && item.googleEventLink.startsWith("https://")) {
+        const syncedLink = document.createElement("a");
+        syncedLink.className = "gcal-synced-link";
+        syncedLink.href = item.googleEventLink;
+        syncedLink.target = "_blank";
+        syncedLink.rel = "noopener noreferrer";
+        syncedLink.textContent = "✓ 已加入 Google 日曆";
+        titleWrap.appendChild(syncedLink);
+      }
+
+      main.appendChild(timeBadge);
+      main.appendChild(titleWrap);
+
+      const actions = document.createElement("div");
+      actions.className = "event-actions";
+
+      const gcalBtn = document.createElement("button");
+      gcalBtn.type = "button";
+      gcalBtn.className = "btn btn-calendar btn-sm";
+      gcalBtn.textContent = item.googleEventLink ? "再次加入" : "加入 Google 日曆";
+      gcalBtn.setAttribute("aria-label", "將 " + item.time + " " + item.title + " 加入 Google 日曆");
+      gcalBtn.addEventListener("click", () => {
+        openGcalModal([item]);
+      });
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "btn btn-ghost btn-sm";
+      editBtn.textContent = "編輯";
+      editBtn.setAttribute("aria-label", "編輯行程 " + item.time + " " + item.title);
+      editBtn.addEventListener("click", () => {
+        editingEventId = item.id;
         clearFormError();
-        render();
-      }
+        renderEvents();
+      });
 
-      function addEvent(time, title) {
-        const existing = Array.isArray(allEvents[selectedDate]) ? allEvents[selectedDate].slice() : [];
-        existing.push({
-          id: createEventId(),
-          time: time,
-          title: title
-        });
-        allEvents[selectedDate] = existing;
-        saveAllEvents(allEvents);
+      const deleteBtn = document.createElement("button");
+      deleteBtn.type = "button";
+      deleteBtn.className = "btn btn-danger-ghost btn-sm";
+      deleteBtn.textContent = "刪除";
+      deleteBtn.setAttribute("aria-label", "刪除行程 " + item.time + " " + item.title);
+      deleteBtn.addEventListener("click", () => {
+        deleteEvent(item.id);
+      });
+
+      actions.appendChild(gcalBtn);
+      actions.appendChild(editBtn);
+      actions.appendChild(deleteBtn);
+
+      li.appendChild(main);
+      li.appendChild(actions);
+      return li;
+    }
+
+    function createEditRow(item) {
+      const li = document.createElement("li");
+      li.className = "event-item is-editing";
+      li.dataset.eventId = item.id;
+
+      const form = document.createElement("form");
+      form.className = "edit-form";
+      form.noValidate = true;
+
+      const fields = document.createElement("div");
+      fields.className = "edit-fields";
+
+      const timeGroup = document.createElement("div");
+      timeGroup.className = "time-select-group";
+
+      const parts = String(item.time || "00:00").split(":");
+      const currentHour = parts[0] && /^\d{2}$/.test(parts[0]) ? parts[0] : "00";
+      const currentMinute = parts[1] && /^\d{2}$/.test(parts[1]) ? parts[1] : "00";
+
+      const editHour = document.createElement("select");
+      editHour.className = "time-select";
+      editHour.setAttribute("aria-label", "編輯小時（24小時制）");
+
+      const sep = document.createElement("span");
+      sep.className = "time-separator";
+      sep.setAttribute("aria-hidden", "true");
+      sep.textContent = ":";
+
+      const editMinute = document.createElement("select");
+      editMinute.className = "time-select";
+      editMinute.setAttribute("aria-label", "編輯分鐘（10分為區間）");
+
+      populateTimeSelects(editHour, editMinute, currentHour, currentMinute);
+      timeGroup.appendChild(editHour);
+      timeGroup.appendChild(sep);
+      timeGroup.appendChild(editMinute);
+
+      const editTitle = document.createElement("input");
+      editTitle.type = "text";
+      editTitle.className = "text-input";
+      editTitle.value = item.title;
+      editTitle.maxLength = 120;
+      editTitle.autocomplete = "off";
+      editTitle.setAttribute("aria-label", "編輯行程名稱");
+
+      fields.appendChild(timeGroup);
+      fields.appendChild(editTitle);
+
+      const editError = document.createElement("p");
+      editError.className = "edit-error";
+      editError.setAttribute("role", "alert");
+      editError.hidden = true;
+
+      const actions = document.createElement("div");
+      actions.className = "edit-actions";
+
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = "btn btn-secondary";
+      cancelBtn.textContent = "取消";
+      cancelBtn.addEventListener("click", () => {
         editingEventId = null;
         renderEvents();
-      }
+      });
 
-      function updateEvent(eventId, newTime, newTitle) {
-        const existing = Array.isArray(allEvents[selectedDate]) ? allEvents[selectedDate].slice() : [];
-        const updated = existing.map(function (item) {
-          if (item.id === eventId) {
-            return {
-              id: item.id,
-              time: newTime,
-              title: newTitle
-            };
-          }
-          return item;
-        });
-        allEvents[selectedDate] = updated;
-        saveAllEvents(allEvents);
-        editingEventId = null;
-        renderEvents();
-      }
+      const saveBtn = document.createElement("button");
+      saveBtn.type = "submit";
+      saveBtn.className = "btn btn-primary";
+      saveBtn.textContent = "儲存";
 
-      function deleteEvent(eventId) {
-        const existing = Array.isArray(allEvents[selectedDate]) ? allEvents[selectedDate] : [];
-        const remaining = existing.filter(function (item) {
-          return item.id !== eventId;
-        });
-        if (remaining.length === 0) {
-          delete allEvents[selectedDate];
-        } else {
-          allEvents[selectedDate] = remaining;
+      actions.appendChild(cancelBtn);
+      actions.appendChild(saveBtn);
+
+      form.appendChild(fields);
+      form.appendChild(editError);
+      form.appendChild(actions);
+
+      editTitle.addEventListener("input", () => {
+        if (!editError.hidden) {
+          editError.hidden = true;
+          editError.textContent = "";
+          editTitle.classList.remove("is-invalid");
         }
-        saveAllEvents(allEvents);
-        if (editingEventId === eventId) {
+      });
+
+      form.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
           editingEventId = null;
-        }
-        renderEvents();
-      }
-
-      // Event bindings
-      datePicker.addEventListener("change", function () {
-        if (datePicker.value) {
-          setSelectedDate(datePicker.value);
-        } else {
-          datePicker.value = selectedDate;
+          renderEvents();
         }
       });
 
-      prevDayBtn.addEventListener("click", function () {
-        setSelectedDate(shiftDateKey(selectedDate, -1));
-      });
-
-      nextDayBtn.addEventListener("click", function () {
-        setSelectedDate(shiftDateKey(selectedDate, 1));
-      });
-
-      todayBtn.addEventListener("click", function () {
-        setSelectedDate(getLocalTodayKey());
-      });
-
-      titleInput.addEventListener("input", function () {
-        if (!formError.hidden) {
-          clearFormError();
-        }
-      });
-
-      addForm.addEventListener("submit", function (event) {
+      form.addEventListener("submit", async (event) => {
         event.preventDefault();
-        const trimmedTitle = titleInput.value.trim();
-        if (trimmedTitle === "") {
-          showFormError("請輸入行程名稱（不可為空白）");
-          titleInput.focus();
+        const trimmed = editTitle.value.trim();
+        if (trimmed === "") {
+          editError.textContent = "請輸入行程名稱（不可為空白）";
+          editError.hidden = false;
+          editTitle.classList.add("is-invalid");
+          editTitle.focus();
           return;
         }
-        clearFormError();
-        const time = hourSelect.value + ":" + minuteSelect.value;
-        addEvent(time, trimmedTitle);
+        saveBtn.disabled = true;
+        try {
+          await updateEvent(item.id, editHour.value + ":" + editMinute.value, trimmed);
+        } finally {
+          saveBtn.disabled = false;
+        }
+      });
+
+      li.appendChild(form);
+      window.requestAnimationFrame(() => {
+        editTitle.focus();
+        editTitle.setSelectionRange(editTitle.value.length, editTitle.value.length);
+      });
+      return li;
+    }
+
+    function renderEvents() {
+      const items = getEventsForSelectedDate();
+      eventCount.textContent = items.length + " 筆行程";
+      batchGcalBtn.hidden = items.length === 0;
+      eventList.textContent = "";
+
+      if (items.length === 0) {
+        emptyState.hidden = false;
+        return;
+      }
+
+      emptyState.hidden = true;
+      items.forEach((item) => {
+        eventList.appendChild(item.id === editingEventId ? createEditRow(item) : createViewRow(item));
+      });
+    }
+
+    function render() {
+      renderDateHeader();
+      renderEvents();
+    }
+
+    // Firestore Mutations
+    function setSelectedDate(nextDateKey) {
+      if (!parseDateKey(nextDateKey)) return;
+      selectedDate = nextDateKey;
+      editingEventId = null;
+      clearFormError();
+      render();
+    }
+
+    async function addEvent(time, title) {
+      if (!currentUser || !db) return;
+      try {
+        await addDoc(collection(db, "events"), {
+          ownerId: currentUser.uid,
+          date: selectedDate,
+          time,
+          title,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+        editingEventId = null;
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, "events");
+      }
+    }
+
+    async function updateEvent(eventId, newTime, newTitle) {
+      if (!currentUser || !db) return;
+      try {
+        await updateDoc(doc(db, "events", eventId), {
+          time: newTime,
+          title: newTitle,
+          updatedAt: serverTimestamp()
+        });
+        editingEventId = null;
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `events/${eventId}`);
+      }
+    }
+
+    async function markEventSynced(eventId, googleEventId, googleEventLink) {
+      if (!currentUser || !db) return;
+      const payload = { updatedAt: serverTimestamp() };
+      if (typeof googleEventId === "string" && googleEventId.length >= 1 && googleEventId.length <= 256) {
+        payload.googleEventId = googleEventId;
+      }
+      if (typeof googleEventLink === "string" && googleEventLink.startsWith("https://") && googleEventLink.length <= 2048) {
+        payload.googleEventLink = googleEventLink;
+      }
+      try {
+        await updateDoc(doc(db, "events", eventId), payload);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `events/${eventId}`);
+      }
+    }
+
+    async function deleteEvent(eventId) {
+      if (!currentUser || !db) return;
+      try {
+        await deleteDoc(doc(db, "events", eventId));
+        if (editingEventId === eventId) editingEventId = null;
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, `events/${eventId}`);
+      }
+    }
+
+    // Confirmation Modal for Google Calendar
+    function openGcalModal(items) {
+      if (!items || items.length === 0) return;
+      pendingGcalItems = items.slice();
+      gcalModalDesc.textContent = `將以下行程加入您的 Google 日曆（主要日曆），共 ${pendingGcalItems.length} 筆行程：`;
+      gcalModalList.textContent = "";
+      pendingGcalItems.forEach((item) => {
+        const li = document.createElement("li");
+        li.className = "modal-preview-item";
+        const timeSpan = document.createElement("span");
+        timeSpan.className = "modal-preview-time";
+        timeSpan.textContent = item.date + " " + item.time;
+        const titleSpan = document.createElement("span");
+        titleSpan.className = "modal-preview-title";
+        titleSpan.textContent = item.title;
+        li.appendChild(timeSpan);
+        li.appendChild(titleSpan);
+        gcalModalList.appendChild(li);
+      });
+      gcalModalError.hidden = true;
+      gcalModalError.textContent = "";
+      gcalConfirmBtn.disabled = false;
+      gcalCancelBtn.disabled = false;
+      gcalConfirmText.textContent = "確認加入 Google 日曆";
+      gcalModalBackdrop.hidden = false;
+      gcalConfirmBtn.focus();
+    }
+
+    function closeGcalModal() {
+      if (gcalBusy) return;
+      gcalModalBackdrop.hidden = true;
+      pendingGcalItems = [];
+      gcalModalError.hidden = true;
+      gcalModalError.textContent = "";
+    }
+
+    async function confirmAddToGoogleCalendar() {
+      if (gcalBusy || pendingGcalItems.length === 0) return;
+      gcalBusy = true;
+      gcalConfirmBtn.disabled = true;
+      gcalCancelBtn.disabled = true;
+      gcalConfirmText.textContent = "正在加入…";
+      gcalModalError.hidden = true;
+      gcalModalError.textContent = "";
+      clearAlert();
+      clearSuccess();
+
+      const durationMinutes = Number(gcalDurationSelect.value) || 60;
+      let addedCount = 0;
+      let lastLink = "";
+
+      try {
+        for (const item of pendingGcalItems) {
+          const { start, end } = buildEventStartEnd(item.date, item.time, durationMinutes);
+          const created = await fetchWorkspaceApi(
+            "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+            {
+              method: "POST",
+              body: JSON.stringify({
+                summary: item.title,
+                description: `由「${getUserCalendarLabel(currentUser)}」建立（作者 B38B009 胡博皓）`,
+                start,
+                end
+              })
+            },
+            { interactive: true }
+          );
+          addedCount += 1;
+          if (created?.htmlLink) lastLink = created.htmlLink;
+          if (created?.id || created?.htmlLink) {
+            await markEventSynced(item.id, created.id, created.htmlLink);
+          }
+        }
+        gcalBusy = false;
+        closeGcalModal();
+        showSuccess(`已成功將 ${addedCount} 筆行程加入您的 Google 日曆！`, lastLink);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        gcalBusy = false;
+        if (msg.includes("401 Unauthorized")) {
+          closeGcalModal();
+          showAlert("Google 日曆授權已過期（401），請重新授權後再試一次。", { showReauthButton: true });
+          return;
+        }
+        gcalModalError.textContent = "加入 Google 日曆失敗：" + msg;
+        gcalModalError.hidden = false;
+        gcalConfirmBtn.disabled = false;
+        gcalCancelBtn.disabled = false;
+        gcalConfirmText.textContent = "確認加入 Google 日曆";
+      }
+    }
+
+    // Event listeners
+    datePicker.addEventListener("change", () => {
+      if (datePicker.value) {
+        setSelectedDate(datePicker.value);
+      } else {
+        datePicker.value = selectedDate;
+      }
+    });
+
+    prevDayBtn.addEventListener("click", () => setSelectedDate(shiftDateKey(selectedDate, -1)));
+    nextDayBtn.addEventListener("click", () => setSelectedDate(shiftDateKey(selectedDate, 1)));
+    todayBtn.addEventListener("click", () => setSelectedDate(getLocalTodayKey()));
+
+    titleInput.addEventListener("input", () => {
+      if (!formError.hidden) clearFormError();
+    });
+
+    addForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const trimmedTitle = titleInput.value.trim();
+      if (trimmedTitle === "") {
+        showFormError("請輸入行程名稱（不可為空白）");
+        titleInput.focus();
+        return;
+      }
+      clearFormError();
+      addBtn.disabled = true;
+      try {
+        await addEvent(hourSelect.value + ":" + minuteSelect.value, trimmedTitle);
         titleInput.value = "";
         resetAddTimeToDefault();
         titleInput.focus();
-      });
+      } finally {
+        addBtn.disabled = false;
+      }
+    });
 
-      // Initialize
+    batchGcalBtn.addEventListener("click", () => {
+      const items = getEventsForSelectedDate();
+      const unsynced = items.filter((it) => !it.googleEventLink);
+      openGcalModal(unsynced.length > 0 ? unsynced : items);
+    });
+
+    gcalCancelBtn.addEventListener("click", closeGcalModal);
+    gcalConfirmBtn.addEventListener("click", confirmAddToGoogleCalendar);
+    gcalModalBackdrop.addEventListener("click", (event) => {
+      if (event.target === gcalModalBackdrop) closeGcalModal();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !gcalModalBackdrop.hidden) closeGcalModal();
+    });
+
+    appSuccessClose.addEventListener("click", clearSuccess);
+
+    migrationDismissBtn.addEventListener("click", () => {
+      try {
+        window.localStorage.setItem(MIGRATION_DISMISSED_KEY, "1");
+      } catch (err) { /* ignore */ }
+      migrationBanner.hidden = true;
+    });
+
+    migrationImportBtn.addEventListener("click", async () => {
+      if (!currentUser || !db) return;
+      const legacy = getLegacyLocalEvents();
+      if (legacy.length === 0) {
+        migrationBanner.hidden = true;
+        return;
+      }
+      migrationImportBtn.disabled = true;
+      migrationDismissBtn.disabled = true;
+      try {
+        for (const item of legacy) {
+          await addDoc(collection(db, "events"), {
+            ownerId: currentUser.uid,
+            date: item.date,
+            time: item.time,
+            title: item.title,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          });
+        }
+        try {
+          window.localStorage.setItem(MIGRATION_DISMISSED_KEY, "1");
+        } catch (err) { /* ignore */ }
+        migrationBanner.hidden = true;
+        showSuccess(`已將 ${legacy.length} 筆本機行程匯入雲端帳號！`);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, "events");
+      } finally {
+        migrationImportBtn.disabled = false;
+        migrationDismissBtn.disabled = false;
+      }
+    });
+
+    signinBtn.addEventListener("click", async () => {
+      if (!auth) return;
+      clearAuthError();
+
+      // Normalize 127.0.0.1 to localhost (Firebase Auth rejects numeric IPv4)
+      const standaloneUrl = new URL(window.location.href);
+      if (standaloneUrl.hostname === "127.0.0.1") {
+        standaloneUrl.hostname = "localhost";
+        window.location.replace(standaloneUrl.toString());
+        return;
+      }
+
+      signinBtn.disabled = true;
+      try {
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        const code = err?.code || "";
+        const embedded = window.self !== window.top;
+        if (
+          embedded ||
+          code === "auth/popup-blocked" ||
+          code === "auth/popup-closed-by-user" ||
+          code === "auth/cancelled-popup-request" ||
+          code === "auth/unauthorized-domain"
+        ) {
+          const hint = code === "auth/unauthorized-domain"
+            ? "目前網域尚未完成 Firebase 授權，請確認已加入授權網域，或稍候約 60 秒後再重試。"
+            : "無法開啟 Google 登入彈跳視窗（可能遭到阻擋或位於內嵌預覽中），請允許彈跳視窗或點下方按鈕在新分頁開啟。";
+          showAuthError(hint, true);
+        } else {
+          showAuthError("登入失敗：" + (err instanceof Error ? err.message : String(err)), false);
+        }
+      } finally {
+        signinBtn.disabled = false;
+      }
+    });
+
+    signoutBtn.addEventListener("click", async () => {
+      if (!auth) return;
+      clearAlert();
+      clearSuccess();
+      clearAccessToken();
+      await signOut(auth);
+    });
+
+    // Bootstrap app
+    async function bootstrap() {
       populateTimeSelects(hourSelect, minuteSelect, "00", "00");
-      render();
-    })();
+      renderDateHeader();
+
+      try {
+        const res = await fetch("./firebase-applet-config.json", { cache: "no-store" });
+        if (!res.ok) throw new Error(`無法載入 firebase-applet-config.json（HTTP ${res.status}）`);
+        firebaseConfig = await res.json();
+      } catch (err) {
+        authLoading.hidden = true;
+        authGate.hidden = false;
+        signinBtn.disabled = true;
+        showAuthError("系統設定載入失敗：" + (err instanceof Error ? err.message : String(err)));
+        return;
+      }
+
+      const app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+
+      // Show standalone link when running inside an embedded preview frame
+      if (window.self !== window.top) {
+        openInBrowserLink.href = window.location.href;
+        openInBrowserLink.hidden = false;
+      }
+
+      onAuthStateChanged(auth, (user) => {
+        if (unsubEvents) {
+          unsubEvents();
+          unsubEvents = null;
+        }
+
+        currentUser = user;
+        authLoading.hidden = true;
+        renderUserHeader(user);
+
+        if (!user) {
+          clearAccessToken();
+          clearAlert();
+          clearSuccess();
+          migrationBanner.hidden = true;
+          allEvents = [];
+          editingEventId = null;
+          calendarWorkspace.hidden = true;
+          authGate.hidden = false;
+          renderEvents();
+          return;
+        }
+
+        clearAuthError();
+        authGate.hidden = true;
+        calendarWorkspace.hidden = false;
+        initGoogleAuth(firebaseConfig.googleClientId);
+        checkMigrationBanner();
+
+        const q = query(collection(db, "events"), where("ownerId", "==", user.uid));
+        unsubEvents = onSnapshot(
+          q,
+          (snapshot) => {
+            allEvents = snapshot.docs.map((d) => ({
+              id: d.id,
+              ...d.data()
+            }));
+            render();
+          },
+          (err) => {
+            handleFirestoreError(err, OperationType.LIST, "events");
+          }
+        );
+      });
+    }
+
+    bootstrap();
   </script>
 </body>
 </html>

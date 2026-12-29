@@ -1,0 +1,59 @@
+{
+  "entities": {
+    "ScheduleEvent": {
+      "title": "Schedule Event",
+      "description": "A single personal daily calendar event owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this event.",
+          "maxLength": 128
+        },
+        "date": {
+          "type": "string",
+          "description": "Local calendar date in YYYY-MM-DD format.",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "time": {
+          "type": "string",
+          "description": "Event start time in 24-hour HH:MM format.",
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the scheduled event (non-blank).",
+          "maxLength": 120
+        },
+        "googleEventId": {
+          "type": "string",
+          "description": "Optional Google Calendar event ID after pushing to Google Calendar.",
+          "maxLength": 256
+        },
+        "googleEventLink": {
+          "type": "string",
+          "description": "Optional HTTPS link to the event in Google Calendar.",
+          "maxLength": 2048,
+          "pattern": "^https://.*"
+        },
+        "createdAt": {
+          "type": "timestamp",
+          "description": "Server timestamp when the event was created (immutable)."
+        },
+        "updatedAt": {
+          "type": "timestamp",
+          "description": "Server timestamp when the event was last updated."
+        }
+      },
+      "required": ["ownerId", "date", "time", "title", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/events/{eventId}": {
+      "schema": "ScheduleEvent",
+      "description": "Private per-user daily schedule events scoped by ownerId."
+    }
+  }
+}
